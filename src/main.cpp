@@ -1,11 +1,51 @@
 #include <windows.h>
 #include <iostream>
+#include <vector>
 
 void toggleDRR(bool isPluggedIn) {
+    // TODO: actually implement display mode changing instead of dummy flag switch
+    UINT32 queryFlags = QDC_DATABASE_CURRENT | QDC_VIRTUAL_REFRESH_RATE_AWARE;
+
+    UINT32 pathArrSize, modeArrSize;
+
+    // TODO: add guard for this too
+    auto gdc_res = GetDisplayConfigBufferSizes(queryFlags, &pathArrSize, &modeArrSize);
+    
+    std::vector<DISPLAYCONFIG_PATH_INFO> PathArr(pathArrSize);
+    std::vector<DISPLAYCONFIG_MODE_INFO> modeInfoArr(modeArrSize);
+    DISPLAYCONFIG_TOPOLOGY_ID displayTopId;
+
+    if (QueryDisplayConfig(queryFlags, &pathArrSize, PathArr.data(), &modeArrSize, modeInfoArr.data(), &displayTopId) != ERROR_SUCCESS) {
+        std::cout << "QueryDisplayConfig call failed!" << std::endl;
+        return;
+    }
+
     if (isPluggedIn) {
         std::cout << "[log] Plugged in -- turning DRR off." << std::endl;
+
+        for (int i = 0; i < pathArrSize; i++) {
+            auto tech = PathArr[i].targetInfo.outputTechnology;
+            if (tech == DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INTERNAL ||
+                tech == DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DISPLAYPORT_EMBEDDED) {
+                    PathArr[i].flags &= ~DISPLAYCONFIG_PATH_BOOST_REFRESH_RATE;
+                }
+        }
+    
     } else {
         std::cout << "[log] Unplugged -- turning DRR on." << std::endl;
+
+        for (int i = 0; i < pathArrSize; i++) {
+            auto tech = PathArr[i].targetInfo.outputTechnology;
+            if (tech == DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INTERNAL ||
+                tech == DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DISPLAYPORT_EMBEDDED) {
+                    PathArr[i].flags |= DISPLAYCONFIG_PATH_BOOST_REFRESH_RATE;
+                }
+        }
+    }
+
+    auto sdc_res = SetDisplayConfig(pathArrSize, PathArr.data(), modeArrSize, modeInfoArr.data(), SDC_APPLY);
+    if (sdc_res != ERROR_SUCCESS) {
+        std::cout << "SetDisplayConfig call failed!" << std::endl;
     }
 }
 
