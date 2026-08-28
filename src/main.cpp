@@ -3,19 +3,22 @@
 #include <vector>
 
 void toggleDRR(bool isPluggedIn) {
-    // TODO: actually implement display mode changing instead of dummy flag switch
-    UINT32 queryFlags = QDC_DATABASE_CURRENT | QDC_VIRTUAL_REFRESH_RATE_AWARE;
+    UINT32 queryFlags = QDC_ONLY_ACTIVE_PATHS | QDC_VIRTUAL_MODE_AWARE | QDC_VIRTUAL_REFRESH_RATE_AWARE;
+    UINT32 setFlags = SDC_APPLY | SDC_VIRTUAL_MODE_AWARE | SDC_VIRTUAL_REFRESH_RATE_AWARE | SDC_USE_SUPPLIED_DISPLAY_CONFIG;
 
     UINT32 pathArrSize, modeArrSize;
 
-    // TODO: add guard for this too
     auto gdc_res = GetDisplayConfigBufferSizes(queryFlags, &pathArrSize, &modeArrSize);
+    if (gdc_res != ERROR_SUCCESS) {
+        std::cout << "GetDisplayConfigBufferSizes call failed!" << std::endl;
+        return;
+    }
     
     std::vector<DISPLAYCONFIG_PATH_INFO> PathArr(pathArrSize);
     std::vector<DISPLAYCONFIG_MODE_INFO> modeInfoArr(modeArrSize);
-    DISPLAYCONFIG_TOPOLOGY_ID displayTopId;
+    // DISPLAYCONFIG_TOPOLOGY_ID displayTopId; // only needed when querying non-ONLY_ACTIVE_PATHS
 
-    if (QueryDisplayConfig(queryFlags, &pathArrSize, PathArr.data(), &modeArrSize, modeInfoArr.data(), &displayTopId) != ERROR_SUCCESS) {
+    if (QueryDisplayConfig(queryFlags, &pathArrSize, PathArr.data(), &modeArrSize, modeInfoArr.data(), NULL) != ERROR_SUCCESS) {
         std::cout << "QueryDisplayConfig call failed!" << std::endl;
         return;
     }
@@ -23,27 +26,37 @@ void toggleDRR(bool isPluggedIn) {
     if (isPluggedIn) {
         std::cout << "[log] Plugged in -- turning DRR off." << std::endl;
 
-        for (int i = 0; i < pathArrSize; i++) {
+        for (UINT32 i = 0; i < pathArrSize; i++) {
             auto tech = PathArr[i].targetInfo.outputTechnology;
             if (tech == DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INTERNAL ||
                 tech == DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DISPLAYPORT_EMBEDDED) {
                     PathArr[i].flags &= ~DISPLAYCONFIG_PATH_BOOST_REFRESH_RATE;
+                    
+                    // set virtual refresh rate to physical
+                    auto modeIdx = PathArr[i].targetInfo.targetModeInfoIdx; 
+                    PathArr[i].targetInfo.refreshRate = modeInfoArr[modeIdx].targetMode.targetVideoSignalInfo.vSyncFreq;
                 }
         }
     
     } else {
         std::cout << "[log] Unplugged -- turning DRR on." << std::endl;
 
-        for (int i = 0; i < pathArrSize; i++) {
+        for (UINT32 i = 0; i < pathArrSize; i++) {
             auto tech = PathArr[i].targetInfo.outputTechnology;
             if (tech == DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INTERNAL ||
                 tech == DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DISPLAYPORT_EMBEDDED) {
                     PathArr[i].flags |= DISPLAYCONFIG_PATH_BOOST_REFRESH_RATE;
+
+                    // TODO: remove 60hz hardcode somehow
+                    DISPLAYCONFIG_RATIONAL virtualBaseRefresh;
+                    virtualBaseRefresh.Numerator = static_cast<UINT32>(60);
+                    virtualBaseRefresh.Denominator = static_cast<UINT32>(1);
+                    PathArr[i].targetInfo.refreshRate = virtualBaseRefresh;
                 }
         }
     }
 
-    auto sdc_res = SetDisplayConfig(pathArrSize, PathArr.data(), modeArrSize, modeInfoArr.data(), SDC_APPLY);
+    auto sdc_res = SetDisplayConfig(pathArrSize, PathArr.data(), modeArrSize, modeInfoArr.data(), setFlags);
     if (sdc_res != ERROR_SUCCESS) {
         std::cout << "SetDisplayConfig call failed!" << std::endl;
     }
