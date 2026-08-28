@@ -79,9 +79,11 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                 SYSTEM_POWER_STATUS status;
                 GetSystemPowerStatus(&status);
                 toggleDRR(status.ACLineStatus == 1);
+
+                return TRUE;
             }
 
-            return TRUE;
+            break;
 
         case WM_DESTROY:
             PostQuitMessage(0);
