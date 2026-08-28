@@ -1,6 +1,7 @@
 #include <windows.h>
 #include <iostream>
 #include <vector>
+#include <string_view>
 
 void logErrorMessage(std::string_view functionName, long errorCode) {
     std::cout << "Error " << errorCode << ": " << functionName << " call failed!" << std::endl;
