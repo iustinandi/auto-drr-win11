@@ -2,6 +2,10 @@
 #include <iostream>
 #include <vector>
 
+void logErrorMessage(std::string_view functionName, long errorCode) {
+    std::cout << "Error " << errorCode << ": " << functionName << " call failed!" << std::endl;
+}
+
 void toggleDRR(bool isPluggedIn) {
     UINT32 queryFlags = QDC_ONLY_ACTIVE_PATHS | QDC_VIRTUAL_MODE_AWARE | QDC_VIRTUAL_REFRESH_RATE_AWARE;
     UINT32 setFlags = SDC_APPLY | SDC_VIRTUAL_MODE_AWARE | SDC_VIRTUAL_REFRESH_RATE_AWARE | SDC_USE_SUPPLIED_DISPLAY_CONFIG;
@@ -10,16 +14,18 @@ void toggleDRR(bool isPluggedIn) {
 
     auto gdc_res = GetDisplayConfigBufferSizes(queryFlags, &pathArrSize, &modeArrSize);
     if (gdc_res != ERROR_SUCCESS) {
-        std::cout << "GetDisplayConfigBufferSizes call failed!" << std::endl;
+        logErrorMessage("GetDisplayConfigBufferSizes", gdc_res);
         return;
     }
     
     std::vector<DISPLAYCONFIG_PATH_INFO> PathArr(pathArrSize);
     std::vector<DISPLAYCONFIG_MODE_INFO> modeInfoArr(modeArrSize);
     // DISPLAYCONFIG_TOPOLOGY_ID displayTopId; // only needed when querying non-ONLY_ACTIVE_PATHS
-
-    if (QueryDisplayConfig(queryFlags, &pathArrSize, PathArr.data(), &modeArrSize, modeInfoArr.data(), NULL) != ERROR_SUCCESS) {
-        std::cout << "QueryDisplayConfig call failed!" << std::endl;
+    
+    // TODO: do loop in case config changes and ERROR_INSUFFICIENT_BUFFER is caught
+    auto qdc_res = QueryDisplayConfig(queryFlags, &pathArrSize, PathArr.data(), &modeArrSize, modeInfoArr.data(), NULL); 
+    if (qdc_res != ERROR_SUCCESS) {
+        logErrorMessage("QueryDisplayConfig", qdc_res);
         return;
     }
 
@@ -33,7 +39,9 @@ void toggleDRR(bool isPluggedIn) {
                     PathArr[i].flags &= ~DISPLAYCONFIG_PATH_BOOST_REFRESH_RATE;
                     
                     // set virtual refresh rate to physical
-                    auto modeIdx = PathArr[i].targetInfo.targetModeInfoIdx; 
+                    auto modeIdx = PathArr[i].targetInfo.targetModeInfoIdx;
+                    if (modeIdx == DISPLAYCONFIG_PATH_MODE_IDX_INVALID) continue;
+
                     PathArr[i].targetInfo.refreshRate = modeInfoArr[modeIdx].targetMode.targetVideoSignalInfo.vSyncFreq;
                 }
         }
@@ -58,7 +66,7 @@ void toggleDRR(bool isPluggedIn) {
 
     auto sdc_res = SetDisplayConfig(pathArrSize, PathArr.data(), modeArrSize, modeInfoArr.data(), setFlags);
     if (sdc_res != ERROR_SUCCESS) {
-        std::cout << "SetDisplayConfig call failed!" << std::endl;
+        logErrorMessage("SetDisplayConfig", sdc_res);
     }
 }
 
