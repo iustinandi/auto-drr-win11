@@ -93,6 +93,20 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     return DefWindowProc(hwnd, msg, wParam, lParam);
 }
 
+HWND initHiddenWindow(HINSTANCE hInstance) {
+    WNDCLASS wc = {};
+    wc.lpfnWndProc = WndProc;
+    wc.hInstance = hInstance;
+    wc.lpszClassName = "bleod";
+    
+    RegisterClass(&wc);
+    
+    return CreateWindowExA(
+        0, wc.lpszClassName, "DRRTool Background Listener",
+        0, 0, 0, 0, 0, NULL, NULL, hInstance, NULL
+    );
+}
+
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR pCmdLine, int nCmdShow) {
     // reroute stdout so its loggable
     if (AttachConsole(ATTACH_PARENT_PROCESS)) {
@@ -100,17 +114,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR pCmdLine,
         freopen_s(&fp, "CONOUT$", "w", stdout);
     }
 
-    WNDCLASS wc = {};
-    wc.lpfnWndProc = WndProc;
-    wc.hInstance = hInstance;
-    wc.lpszClassName = "bleod";
-
-    RegisterClass(&wc);
-
-    HWND hwnd = CreateWindowExA(
-        0, wc.lpszClassName, "DRRTool Background Listener",
-        0, 0, 0, 0, 0, NULL, NULL, hInstance, NULL
-    );
+    HWND hwnd = initHiddenWindow(hInstance);
 
     if (hwnd == NULL)
         return 1;
