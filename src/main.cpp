@@ -3,6 +3,10 @@
 #include <vector>
 #include <string_view>
 
+#define WM_TRAYICON (WM_APP + 1)
+
+NOTIFYICONDATA nid = {};
+
 void logErrorMessage(std::string_view functionName, long errorCode) {
     std::cout << "Error " << errorCode << ": " << functionName << " call failed!" << std::endl;
 }
@@ -107,6 +111,19 @@ HWND initHiddenWindow(HINSTANCE hInstance) {
     );
 }
 
+void initTrayIcon(HWND hwnd) {
+    nid.cbSize = sizeof(NOTIFYICONDATA);
+    nid.hWnd = hwnd;
+    nid.uID = 1;
+    nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
+    nid.uCallbackMessage = WM_TRAYICON;
+    nid.hIcon = LoadIcon(NULL, IDI_APPLICATION);
+    
+    strcpy_s(nid.szTip, "DRR Tool");
+
+    Shell_NotifyIcon(NIM_ADD, &nid);
+}
+
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR pCmdLine, int nCmdShow) {
     // reroute stdout so its loggable
     if (AttachConsole(ATTACH_PARENT_PROCESS)) {
@@ -118,6 +135,8 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR pCmdLine,
 
     if (hwnd == NULL)
         return 1;
+
+    initTrayIcon(hwnd);
 
     MSG msg = {};
 
