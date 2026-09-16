@@ -91,6 +91,8 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             break;
 
         case WM_DESTROY:
+            Shell_NotifyIcon(NIM_DELETE, &nid);
+
             PostQuitMessage(0);
             return 0;
 
@@ -106,6 +108,8 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                 SetForegroundWindow(hwnd);
                 TrackPopupMenu(hMenu, TPM_RIGHTBUTTON | TPM_BOTTOMALIGN, point.x, point.y, 0, hwnd, NULL);
                 DestroyMenu(hMenu);
+
+                return 0;
             }
             else if (lParam == WM_LBUTTONDBLCLK) {
                 // TODO: either query DRR state (potential new function) and swap it or make global state object to do manual toggle
@@ -115,7 +119,8 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         
         case WM_COMMAND:
             if (wParam == IDM_EXIT) {
-                PostQuitMessage(0);
+                DestroyWindow(hwnd);
+
                 return 0;
             }
 
