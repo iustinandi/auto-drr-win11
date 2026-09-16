@@ -4,6 +4,7 @@
 #include <string_view>
 
 #define WM_TRAYICON (WM_APP + 1)
+#define IDM_EXIT 1001
 
 NOTIFYICONDATA nid = {};
 
@@ -92,6 +93,33 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         case WM_DESTROY:
             PostQuitMessage(0);
             return 0;
+
+        case WM_TRAYICON:
+            if (lParam == WM_RBUTTONUP) {
+                POINT point;
+                GetCursorPos(&point);
+
+                HMENU hMenu = CreatePopupMenu();
+
+                AppendMenu(hMenu, MF_STRING, IDM_EXIT, "Exit");
+
+                SetForegroundWindow(hwnd);
+                TrackPopupMenu(hMenu, TPM_RIGHTBUTTON | TPM_BOTTOMALIGN, point.x, point.y, 0, hwnd, NULL);
+                DestroyMenu(hMenu);
+            }
+            else if (lParam == WM_LBUTTONDBLCLK) {
+                // TODO: either query DRR state (potential new function) and swap it or make global state object to do manual toggle
+            }
+
+            break;
+        
+        case WM_COMMAND:
+            if (wParam == IDM_EXIT) {
+                PostQuitMessage(0);
+                return 0;
+            }
+
+            break;
     }
 
     return DefWindowProc(hwnd, msg, wParam, lParam);
