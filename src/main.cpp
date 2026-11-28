@@ -8,6 +8,7 @@
 #define WM_TRAYICON (WM_APP + 1)
 #define IDM_EXIT 1001
 #define IDM_TOGGLE_DRR 1002
+#define IDM_TOGGLE_AUTO_SWITCH 1003
 
 NOTIFYICONDATA nid = {};
 HICON drrOnIcon = NULL;
@@ -15,6 +16,7 @@ HICON drrOffIcon = NULL;
 
 bool isPluggedIn = false;
 bool isDRROn = false;
+bool isAutoSwitchOn = true;
 
 std::ofstream logFile;
 
@@ -127,6 +129,7 @@ bool setDRR(bool enable) {
 // reads the AC line status and applies DRR accordingly (on battery -> DRR on, plugged in -> DRR off).
 // PBT_APMPOWERSTATUSCHANGE also fires on battery percentage changes, so unless `force` is set
 // nothing happens while the plugged in state stays the same (keeps manual toggles from being overwritten).
+// with auto-switching off the plugged in state is still tracked, but DRR is left alone.
 void syncDRRWithPowerState(bool force = false) {
     SYSTEM_POWER_STATUS status;
     if (!GetSystemPowerStatus(&status)) {
@@ -141,7 +144,19 @@ void syncDRRWithPowerState(bool force = false) {
     isPluggedIn = pluggedIn;
     logMessage(isPluggedIn ? "[log] Plugged in." : "[log] Unplugged.");
 
+    if (!isAutoSwitchOn)
+        return;
+
     setDRR(!isPluggedIn);
+}
+
+void setAutoSwitch(bool enable) {
+    isAutoSwitchOn = enable;
+    logMessage(enable ? "[log] Turning auto-switching on." : "[log] Turning auto-switching off.");
+
+    // catch up with the current power state right away, same as on startup
+    if (isAutoSwitchOn)
+        syncDRRWithPowerState(true);
 }
 
 void showContextMenu(HWND hwnd) {
@@ -151,6 +166,7 @@ void showContextMenu(HWND hwnd) {
     HMENU hMenu = CreatePopupMenu();
 
     AppendMenu(hMenu, MF_STRING, IDM_TOGGLE_DRR, isDRROn ? "Turn DRR off" : "Turn DRR on");
+    AppendMenu(hMenu, MF_STRING | (isAutoSwitchOn ? MF_CHECKED : MF_UNCHECKED), IDM_TOGGLE_AUTO_SWITCH, "Auto-switch on plug/unplug");
     AppendMenu(hMenu, MF_SEPARATOR, 0, NULL);
     AppendMenu(hMenu, MF_STRING, IDM_EXIT, "Exit");
 
@@ -194,6 +210,11 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         case WM_COMMAND:
             if (LOWORD(wParam) == IDM_TOGGLE_DRR) {
                 setDRR(!isDRROn);
+
+                return 0;
+            }
+            else if (LOWORD(wParam) == IDM_TOGGLE_AUTO_SWITCH) {
+                setAutoSwitch(!isAutoSwitchOn);
 
                 return 0;
             }
