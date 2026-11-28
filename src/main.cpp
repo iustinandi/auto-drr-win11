@@ -99,7 +99,24 @@ HWND initHiddenWindow(HINSTANCE hInstance) {
 
 int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PWSTR pCmdLine, int nCmdShow) {
     initLogFile();
+
+    HANDLE instanceMutex = CreateMutexW(NULL, FALSE, L"Local\\DRRTool.SingleInstance");
+    if (GetLastError() == ERROR_ALREADY_EXISTS) {
+        logMessage("[log] DRR Tool is already running, exiting.");
+        MessageBoxW(NULL, L"DRR Tool is already running (see the tray).", L"DRR Tool", MB_OK | MB_ICONINFORMATION);
+        return 0;
+    }
+
     logMessage("[log] DRR Tool started.");
+
+    // Efficiency mode: lets Windows run this on low-power cores at low clocks (not fatal if unsupported)
+    PROCESS_POWER_THROTTLING_STATE throttling = {};
+    throttling.Version = PROCESS_POWER_THROTTLING_CURRENT_VERSION;
+    throttling.ControlMask = PROCESS_POWER_THROTTLING_EXECUTION_SPEED;
+    throttling.StateMask = PROCESS_POWER_THROTTLING_EXECUTION_SPEED;
+
+    if (!SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, &throttling, sizeof(throttling)))
+        logErrorMessage("SetProcessInformation (Efficiency mode)", GetLastError());
 
     HWND hwnd = initHiddenWindow(hInstance);
 
@@ -137,6 +154,8 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PWSTR pCmdLine
     DestroyIcon(drrOffIcon);
 
     logMessage("[log] DRR Tool exited.");
+
+    CloseHandle(instanceMutex);
 
     return 0;
 }
