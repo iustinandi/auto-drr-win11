@@ -25,5 +25,5 @@ Minimal system tray app that saves battery by toggling Dynamic Refresh Rate sett
 - [x] switch DRR on Energy Saver on/off (Windows 11 24H2+)
 - [x] swap console logging to file logging
 - [x] add scripts for adding to/removing from startup folder
-- [ ] split up tray logic to different module (?)
+- [x] split up tray logic to different module (?)
 - [ ] website for SEO with download page

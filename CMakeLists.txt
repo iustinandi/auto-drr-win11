@@ -7,6 +7,10 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 add_executable(DRRTool WIN32 
     src/main.cpp
+    src/logging.cpp
+    src/drr.cpp
+    src/power.cpp
+    src/tray.cpp
 )
 
 target_link_libraries(DRRTool PRIVATE
