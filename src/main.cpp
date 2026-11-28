@@ -14,8 +14,10 @@ NOTIFYICONDATA nid = {};
 HICON drrOnIcon = NULL;
 HICON drrOffIcon = NULL;
 HPOWERNOTIFY powerSourceNotify = NULL;
+HPOWERNOTIFY energySaverNotify = NULL;
 
 bool isPluggedIn = false;
+bool isEnergySaverOn = false;
 bool isDRROn = false;
 bool isAutoSwitchOn = true;
 
@@ -127,17 +129,30 @@ bool setDRR(bool enable) {
     return true;
 }
 
+// DRR is on while on battery or with Energy Saver on, off only when plugged in with Energy Saver off.
+// with auto-switching off the power state is still tracked, but DRR is left alone.
+void applyAutoSwitch() {
+    if (!isAutoSwitchOn)
+        return;
+
+    setDRR(!isPluggedIn || isEnergySaverOn);
+}
+
 // handles GUID_ACDC_POWER_SOURCE notifications, which only fire on actual power source changes
-// (plus once right after registering) and applies DRR accordingly (on battery -> DRR on, plugged in -> DRR off).
-// with auto-switching off the plugged in state is still tracked, but DRR is left alone.
+// (plus once right after registering)
 void onPowerSourceChange(bool pluggedIn) {
     isPluggedIn = pluggedIn;
     logMessage(isPluggedIn ? "[log] Plugged in." : "[log] Unplugged.");
 
-    if (!isAutoSwitchOn)
-        return;
+    applyAutoSwitch();
+}
 
-    setDRR(!isPluggedIn);
+// handles GUID_ENERGY_SAVER_STATUS notifications, same as above (Windows 11 24H2 and up)
+void onEnergySaverChange(bool energySaverOn) {
+    isEnergySaverOn = energySaverOn;
+    logMessage(isEnergySaverOn ? "[log] Energy Saver turned on." : "[log] Energy Saver turned off.");
+
+    applyAutoSwitch();
 }
 
 // after waking up, re-reads the power source in case it changed while asleep and the notification got missed.
@@ -161,8 +176,7 @@ void setAutoSwitch(bool enable) {
     logMessage(enable ? "[log] Turning auto-switching on." : "[log] Turning auto-switching off.");
 
     // catch up with the current power state right away
-    if (isAutoSwitchOn)
-        setDRR(!isPluggedIn);
+    applyAutoSwitch();
 }
 
 void showContextMenu(HWND hwnd) {
@@ -172,7 +186,7 @@ void showContextMenu(HWND hwnd) {
     HMENU hMenu = CreatePopupMenu();
 
     AppendMenu(hMenu, MF_STRING, IDM_TOGGLE_DRR, isDRROn ? "Turn DRR off" : "Turn DRR on");
-    AppendMenu(hMenu, MF_STRING | (isAutoSwitchOn ? MF_CHECKED : MF_UNCHECKED), IDM_TOGGLE_AUTO_SWITCH, "Auto-switch on plug/unplug");
+    AppendMenu(hMenu, MF_STRING | (isAutoSwitchOn ? MF_CHECKED : MF_UNCHECKED), IDM_TOGGLE_AUTO_SWITCH, "Auto-switch DRR");
     AppendMenu(hMenu, MF_SEPARATOR, 0, NULL);
     AppendMenu(hMenu, MF_STRING, IDM_EXIT, "Exit");
 
@@ -187,12 +201,16 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         case WM_POWERBROADCAST:
             if (wParam == PBT_POWERSETTINGCHANGE) {
                 auto setting = reinterpret_cast<POWERBROADCAST_SETTING*>(lParam);
-                if (setting->PowerSetting != GUID_ACDC_POWER_SOURCE)
-                    break;
 
-                // Data holds a DWORD with the new SYSTEM_POWER_CONDITION value
-                auto powerSource = *reinterpret_cast<DWORD*>(setting->Data);
-                onPowerSourceChange(static_cast<SYSTEM_POWER_CONDITION>(powerSource) == PoAc);
+                // Data holds a DWORD with the new value for both settings
+                auto value = *reinterpret_cast<DWORD*>(setting->Data);
+
+                if (setting->PowerSetting == GUID_ACDC_POWER_SOURCE)
+                    onPowerSourceChange(static_cast<SYSTEM_POWER_CONDITION>(value) == PoAc);
+                else if (setting->PowerSetting == GUID_ENERGY_SAVER_STATUS)
+                    onEnergySaverChange(static_cast<ENERGY_SAVER_STATUS>(value) != ENERGY_SAVER_OFF);
+                else
+                    break;
 
                 return TRUE;
             }
@@ -212,6 +230,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
 
         case WM_DESTROY:
             UnregisterPowerSettingNotification(powerSourceNotify);
+            UnregisterPowerSettingNotification(energySaverNotify);
             Shell_NotifyIcon(NIM_DELETE, &nid);
 
             PostQuitMessage(0);
@@ -351,6 +370,12 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR pCmdLine,
         DestroyWindow(hwnd); // removes the tray icon
         return 1;
     }
+
+    // not fatal: older Windows versions without Energy Saver just keep plug/unplug switching
+    energySaverNotify = RegisterPowerSettingNotification(hwnd, &GUID_ENERGY_SAVER_STATUS, DEVICE_NOTIFY_WINDOW_HANDLE);
+
+    if (energySaverNotify == NULL)
+        logErrorMessage("RegisterPowerSettingNotification (Energy Saver)", GetLastError());
 
     MSG msg = {};
 
