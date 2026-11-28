@@ -12,4 +12,5 @@ add_executable(DRRTool WIN32
 target_link_libraries(DRRTool PRIVATE
     User32
     Shell32
+    Gdi32
 )
