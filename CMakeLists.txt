@@ -11,6 +11,7 @@ add_executable(DRRTool WIN32
     src/drr.cpp
     src/power.cpp
     src/tray.cpp
+    src/DRRTool.manifest
 )
 
 target_link_libraries(DRRTool PRIVATE

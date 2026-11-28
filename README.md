@@ -26,4 +26,6 @@ Minimal system tray app that saves battery by toggling Dynamic Refresh Rate sett
 - [x] swap console logging to file logging
 - [x] add scripts for adding to/removing from startup folder
 - [x] split up tray logic to different module (?)
+- [ ] work with other refresh rates and monitor setups, not just mine
+	- detect the panel's base DRR rate, or make it configurable, instead of hardcoding 60hz
 - [ ] website for SEO with download page
