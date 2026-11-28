@@ -84,6 +84,9 @@ void showContextMenu(HWND hwnd) {
 
     AppendMenuW(hMenu, MF_STRING, IDM_TOGGLE_DRR, isDRROn ? L"Turn DRR off" : L"Turn DRR on");
     AppendMenuW(hMenu, MF_STRING | (isAutoSwitchOn ? MF_CHECKED : MF_UNCHECKED), IDM_TOGGLE_AUTO_SWITCH, L"Auto-switch DRR");
+    // grayed out on Windows versions without Energy Saver notifications (plug/unplug only there)
+    AppendMenuW(hMenu, MF_STRING | (isFollowEnergySaverOn ? MF_CHECKED : MF_UNCHECKED) | (isEnergySaverSupported() ? 0 : MF_GRAYED),
+                IDM_TOGGLE_FOLLOW_ENERGY_SAVER, L"Follow Energy Saver");
     AppendMenuW(hMenu, MF_SEPARATOR, 0, NULL);
     AppendMenuW(hMenu, MF_STRING, IDM_EXIT, L"Exit");
 

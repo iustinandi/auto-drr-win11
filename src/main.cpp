@@ -71,6 +71,11 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
 
                 return 0;
             }
+            else if (LOWORD(wParam) == IDM_TOGGLE_FOLLOW_ENERGY_SAVER) {
+                setFollowEnergySaver(!isFollowEnergySaverOn);
+
+                return 0;
+            }
             else if (LOWORD(wParam) == IDM_EXIT) {
                 DestroyWindow(hwnd);
 
