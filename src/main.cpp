@@ -41,7 +41,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         case WM_DESTROY:
             UnregisterPowerSettingNotification(powerSourceNotify);
             UnregisterPowerSettingNotification(energySaverNotify);
-            Shell_NotifyIcon(NIM_DELETE, &nid);
+            Shell_NotifyIconW(NIM_DELETE, &nid);
 
             PostQuitMessage(0);
             return 0;
@@ -80,31 +80,31 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             break;
     }
 
-    return DefWindowProc(hwnd, msg, wParam, lParam);
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
 HWND initHiddenWindow(HINSTANCE hInstance) {
-    WNDCLASS wc = {};
+    WNDCLASSW wc = {};
     wc.lpfnWndProc = WndProc;
     wc.hInstance = hInstance;
-    wc.lpszClassName = "bleod";
+    wc.lpszClassName = L"bleod";
 
-    RegisterClass(&wc);
+    RegisterClassW(&wc);
 
-    return CreateWindowExA(
-        0, wc.lpszClassName, "DRRTool Background Listener",
+    return CreateWindowExW(
+        0, wc.lpszClassName, L"DRRTool Background Listener",
         0, 0, 0, 0, 0, NULL, NULL, hInstance, NULL
     );
 }
 
-int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR pCmdLine, int nCmdShow) {
+int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PWSTR pCmdLine, int nCmdShow) {
     initLogFile();
     logMessage("[log] DRR Tool started.");
 
     HWND hwnd = initHiddenWindow(hInstance);
 
     if (hwnd == NULL) {
-        logErrorMessage("CreateWindowExA", GetLastError());
+        logErrorMessage("CreateWindowExW", GetLastError());
         return 1;
     }
 

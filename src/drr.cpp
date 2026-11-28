@@ -38,9 +38,14 @@ bool setDRR(bool enable) {
 
     logMessage(enable ? "[log] Turning DRR on." : "[log] Turning DRR off.");
 
+    bool changed = false;
+
     for (UINT32 i = 0; i < pathArrSize; i++) {
         if (!isInternalDisplay(PathArr[i]))
             continue;
+
+        const UINT32 oldFlags = PathArr[i].flags;
+        const DISPLAYCONFIG_RATIONAL oldRefresh = PathArr[i].targetInfo.refreshRate;
 
         if (enable) {
             PathArr[i].flags |= DISPLAYCONFIG_PATH_BOOST_REFRESH_RATE;
@@ -59,12 +64,25 @@ bool setDRR(bool enable) {
 
             PathArr[i].targetInfo.refreshRate = modeInfoArr[modeIdx].targetMode.targetVideoSignalInfo.vSyncFreq;
         }
+
+        const DISPLAYCONFIG_RATIONAL& newRefresh = PathArr[i].targetInfo.refreshRate;
+        if (PathArr[i].flags != oldFlags ||
+            newRefresh.Numerator != oldRefresh.Numerator ||
+            newRefresh.Denominator != oldRefresh.Denominator)
+            changed = true;
     }
 
-    auto sdc_res = SetDisplayConfig(pathArrSize, PathArr.data(), modeArrSize, modeInfoArr.data(), setFlags);
-    if (sdc_res != ERROR_SUCCESS) {
-        logErrorMessage("SetDisplayConfig", sdc_res);
-        return false;
+    // re-applying an identical config still does a mode set (can flicker), so skip it when
+    // the displays are already in the wanted state, e.g. both startup notifications agreeing
+    if (changed) {
+        auto sdc_res = SetDisplayConfig(pathArrSize, PathArr.data(), modeArrSize, modeInfoArr.data(), setFlags);
+        if (sdc_res != ERROR_SUCCESS) {
+            logErrorMessage("SetDisplayConfig", sdc_res);
+            return false;
+        }
+    }
+    else {
+        logMessage("[log] DRR already in the wanted state, nothing to apply.");
     }
 
     isDRROn = enable;

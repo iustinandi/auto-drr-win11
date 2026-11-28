@@ -26,8 +26,9 @@ void logErrorMessage(std::string_view functionName, long errorCode) {
 }
 
 void initLogFile() {
-    char exePath[MAX_PATH];
-    DWORD len = GetModuleFileNameA(NULL, exePath, MAX_PATH);
+    // wide version so a non-ASCII install path (e.g. a username with accents) still resolves
+    wchar_t exePath[MAX_PATH];
+    DWORD len = GetModuleFileNameW(NULL, exePath, MAX_PATH);
     if (len == 0 || len == MAX_PATH)
         return;
 

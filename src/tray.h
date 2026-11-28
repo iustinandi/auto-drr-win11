@@ -8,7 +8,7 @@
 #define IDM_TOGGLE_DRR 1002
 #define IDM_TOGGLE_AUTO_SWITCH 1003
 
-extern NOTIFYICONDATA nid;
+extern NOTIFYICONDATAW nid;
 extern HICON drrOnIcon;
 extern HICON drrOffIcon;
 
