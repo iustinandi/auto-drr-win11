@@ -13,6 +13,7 @@
 NOTIFYICONDATA nid = {};
 HICON drrOnIcon = NULL;
 HICON drrOffIcon = NULL;
+HPOWERNOTIFY powerSourceNotify = NULL;
 
 bool isPluggedIn = false;
 bool isDRROn = false;
@@ -126,22 +127,11 @@ bool setDRR(bool enable) {
     return true;
 }
 
-// reads the AC line status and applies DRR accordingly (on battery -> DRR on, plugged in -> DRR off).
-// PBT_APMPOWERSTATUSCHANGE also fires on battery percentage changes, so unless `force` is set
-// nothing happens while the plugged in state stays the same (keeps manual toggles from being overwritten).
+// handles GUID_ACDC_POWER_SOURCE notifications, which only fire on actual power source changes
+// (plus once right after registering) and applies DRR accordingly (on battery -> DRR on, plugged in -> DRR off).
 // with auto-switching off the plugged in state is still tracked, but DRR is left alone.
-void syncDRRWithPowerState(bool force = false) {
-    SYSTEM_POWER_STATUS status;
-    if (!GetSystemPowerStatus(&status)) {
-        logErrorMessage("GetSystemPowerStatus", GetLastError());
-        return;
-    }
-
-    bool pluggedIn = status.ACLineStatus == 1;
-    if (!force && pluggedIn == isPluggedIn)
-        return;
-
-    isPluggedIn = pluggedIn;
+void onPowerSourceChange(SYSTEM_POWER_CONDITION powerSource) {
+    isPluggedIn = powerSource == PoAc;
     logMessage(isPluggedIn ? "[log] Plugged in." : "[log] Unplugged.");
 
     if (!isAutoSwitchOn)
@@ -154,9 +144,9 @@ void setAutoSwitch(bool enable) {
     isAutoSwitchOn = enable;
     logMessage(enable ? "[log] Turning auto-switching on." : "[log] Turning auto-switching off.");
 
-    // catch up with the current power state right away, same as on startup
+    // catch up with the current power state right away
     if (isAutoSwitchOn)
-        syncDRRWithPowerState(true);
+        setDRR(!isPluggedIn);
 }
 
 void showContextMenu(HWND hwnd) {
@@ -179,8 +169,14 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     switch (msg) {
 
         case WM_POWERBROADCAST:
-            if (wParam == PBT_APMPOWERSTATUSCHANGE) {
-                syncDRRWithPowerState();
+            if (wParam == PBT_POWERSETTINGCHANGE) {
+                auto setting = reinterpret_cast<POWERBROADCAST_SETTING*>(lParam);
+                if (setting->PowerSetting != GUID_ACDC_POWER_SOURCE)
+                    break;
+
+                // Data holds a DWORD with the new SYSTEM_POWER_CONDITION value
+                auto powerSource = *reinterpret_cast<DWORD*>(setting->Data);
+                onPowerSourceChange(static_cast<SYSTEM_POWER_CONDITION>(powerSource));
 
                 return TRUE;
             }
@@ -188,6 +184,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             break;
 
         case WM_DESTROY:
+            UnregisterPowerSettingNotification(powerSourceNotify);
             Shell_NotifyIcon(NIM_DELETE, &nid);
 
             PostQuitMessage(0);
@@ -318,8 +315,15 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR pCmdLine,
 
     initTrayIcon(hwnd);
 
-    // apply DRR for the current power state right away instead of waiting for the first plug/unplug
-    syncDRRWithPowerState(true);
+    // the first notification arrives right after registering, so DRR gets applied for the
+    // current power state right away instead of waiting for the first plug/unplug
+    powerSourceNotify = RegisterPowerSettingNotification(hwnd, &GUID_ACDC_POWER_SOURCE, DEVICE_NOTIFY_WINDOW_HANDLE);
+
+    if (powerSourceNotify == NULL) {
+        logErrorMessage("RegisterPowerSettingNotification", GetLastError());
+        DestroyWindow(hwnd); // removes the tray icon
+        return 1;
+    }
 
     MSG msg = {};
 
